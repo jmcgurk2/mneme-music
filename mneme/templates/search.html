@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "_macros.html" import face %}
+{% block title %}{{ q ~ ' · ' if q }}Search · Mneme{% endblock %}
+{% block body %}
+<div class="wrap" style="padding-top:28px">
+  <form action="/search" method="get" role="search" class="bigsearch">
+    <label for="q2" class="label">Search albums, people and stories</label>
+    <input id="q2" name="q" type="search" value="{{ q }}" placeholder="Try “Rudy Van Gelder” or “Abbey Road Studios”" autofocus>
+  </form>
+  {% if results is none %}
+    <p style="color:var(--muted)">Type at least two letters.</p>
+  {% elif not (results.albums or results.people or results.things or results.passages) %}
+    <p style="color:var(--muted)">Nothing found for “{{ q }}”.</p>
+  {% else %}
+    {% if results.albums %}
+    <h2 class="label" style="margin-top:26px">Albums</h2>
+    <div class="grid" style="padding-top:6px">
+      {% for a in results.albums %}
+      <a class="card" href="/album/{{ a.id }}"><img src="/art/{{ a.id }}" alt="" loading="lazy">
+        <span class="t">{{ a.name }}</span><span class="s">{{ a.artist or 'Various artists' }}{% if a.year %} · {{ a.year }}{% endif %}</span></a>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if results.people %}
+    <h2 class="label" style="margin-top:20px">People</h2>
+    <div class="chips">
+      {% for p in results.people %}
+      <a class="chip" href="/person/{{ p.id }}">{{ face(p, 'sm') }}{{ p.name }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if results.things %}
+    <h2 class="label" style="margin-top:20px">Songs, genres, labels and places</h2>
+    <div class="chips">{% for t in results.things %}<a class="chip plain" href="{{ t.href }}">{{ t.name }} <span class="r">· {{ t.what }}</span></a>{% endfor %}</div>
+    {% endif %}
+    {% if results.passages %}
+    <h2 class="label" style="margin-top:28px">In the stories</h2>
+    <ul class="passages">
+      {% for x in results.passages %}
+      <li><a href="{{ x.href }}">{{ x.album }}</a> <span class="src">{{ x.source }}</span><p>{{ x.snippet|safe }}</p></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

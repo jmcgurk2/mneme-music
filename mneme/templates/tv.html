@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mneme on TV</title>
+<style>
+:root{--bg:#0B0D17;--text:#EEE8DA;--muted:#A9A6BB;--accent:#6FD3C1}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+  font-family:Inter,system-ui,-apple-system,Roboto,sans-serif;cursor:none}
+#bgart{position:fixed;inset:-8vh;background:center/cover no-repeat;filter:blur(60px) saturate(1.2);opacity:.35;transition:opacity 1.2s}
+#veil{position:fixed;inset:0;background:linear-gradient(90deg,rgba(11,13,23,.55),rgba(11,13,23,.92) 55%)}
+/* TVs crop the edges (overscan), so everything stays well inside */
+#stage{position:relative;height:100%;padding:6vh 5vw 5vh;display:grid;grid-template-columns:34vw 1fr;grid-template-rows:1fr auto;gap:3vh 4vw}
+#art{width:34vw;max-height:62vh;transition:width .8s ease;aspect-ratio:1;object-fit:cover;border-radius:1.2vw;box-shadow:0 2vh 6vh rgba(0,0,0,.6);background:#20243A;align-self:start}
+#info{min-width:0;display:flex;flex-direction:column;min-height:0}
+#room{font-size:1.1vw;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:0 0 1.4vh}
+#title{font-size:3.6vw;line-height:1.08;font-weight:700;margin:0 0 1.2vh;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#by{font-size:2vw;margin:0 0 .6vh;color:var(--text)}
+#album{font-size:1.5vw;margin:0;color:var(--muted)}
+#prog{display:flex;align-items:center;gap:1vw;margin:2.6vh 0 .8vh;font-size:1.1vw;color:var(--muted);font-variant-numeric:tabular-nums}
+#bar{flex:1;height:.6vh;border-radius:1vh;background:rgba(255,255,255,.14);overflow:hidden}
+#fill{height:100%;width:0;background:var(--accent)}
+#next{font-size:1.1vw;color:var(--muted);margin:0 0 1.4vh;min-height:1.5em}
+#story{flex:1;min-height:0;overflow:hidden;font-size:1.55vw;line-height:1.6;color:#DFDAE3;
+  -webkit-mask-image:linear-gradient(transparent,#000 4%,#000 88%,transparent);mask-image:linear-gradient(transparent,#000 4%,#000 88%,transparent)}
+#story p{margin:0 0 1.2em;max-width:58ch}
+#story ul,#notes ul{margin:0 0 1.2em;padding-left:1.2em;max-width:58ch}#story li,#notes li{margin:0 0 .7em}
+#story sup,#story .cite,#story a[href^="#"]{display:none}
+#story a{color:inherit}
+#story .muted{color:var(--muted)}
+#lyrics{flex:1;min-height:0;overflow:hidden}
+#lyrics p{margin:0 0 .5em;font-size:2.1vw;line-height:1.3;color:rgba(238,232,218,.35);transition:color .4s,transform .4s;transform-origin:left center}
+#lyrics p.on{color:var(--text);transform:scale(1.06)}
+#notes{flex:1;min-height:0;overflow:hidden;font-size:1.4vw;line-height:1.6;color:#DFDAE3;
+  -webkit-mask-image:linear-gradient(transparent,#000 4%,#000 88%,transparent);mask-image:linear-gradient(transparent,#000 4%,#000 88%,transparent)}
+#notes p{margin:0 0 1.1em;max-width:62ch}#notes sup{display:none}#notes h3,#story h3{font-size:1.1vw;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:1.2em 0 .5em}
+#map{flex:1;min-height:0;display:flex;gap:3vw}
+#mapsvg{flex:1.9;min-height:0;min-width:0;height:100%}
+#maprel{flex:1;list-style:none;margin:0;padding:0;overflow:hidden;align-self:center}
+#maprel h3{font-size:1.05vw;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:0 0 1.2vh}
+#maprel li{display:flex;gap:1vw;align-items:center;margin:0 0 1.2vh}
+#maprel img{width:4.4vw;height:4.4vw;object-fit:cover;border-radius:.5vw;flex:none;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+#maprel b{font-size:1.25vw;font-weight:600}#maprel em{font-style:normal;color:var(--muted);font-size:1.05vw}
+#maprel span{display:block;font-size:.95vw;color:var(--muted);line-height:1.35;max-height:2.7em;overflow:hidden}
+.mlink{stroke:rgba(111,211,193,.35);stroke-width:1.5}.mlink.far{stroke:rgba(160,170,185,.25);stroke-dasharray:4 6}
+.mface{fill:#173A3A;stroke:var(--accent);stroke-width:2.5}.minit{fill:var(--accent);font-size:26px;font-weight:600;text-anchor:middle}
+.mname{fill:var(--text);font-size:21px;font-weight:600;text-anchor:middle}.mrole{fill:var(--muted);font-size:16px;text-anchor:middle}
+.mlabel{fill:#CFCAD9;font-size:18px;text-anchor:middle}.mcover.main{filter:drop-shadow(0 6px 18px rgba(0,0,0,.6))}
+#story,#notes,#lyrics,#map{display:none}
+body.v-story #story,body.v-notes #notes,body.v-lyrics #lyrics{display:block}body.v-map #map{display:flex}
+/* the map needs the room: a smaller cover and title while it's on */
+body.v-map #stage{grid-template-columns:14vw 1fr}
+body.v-map #art{width:14vw}
+body.v-map #map{position:absolute;left:5vw;right:5vw;top:33vh;bottom:4vh}
+body.v-map #credits{visibility:hidden}
+body.v-map #title{font-size:2.4vw;-webkit-line-clamp:1}
+body.v-map #by{font-size:1.5vw}body.v-map #album{font-size:1.2vw}
+body.v-map #prog{margin:1.2vh 0 .4vh}body.v-map #next{display:none}
+#views{display:flex;gap:.8vw;margin:0 0 1.6vh;min-height:1.6vw}
+#views span{font-size:.95vw;letter-spacing:.1em;text-transform:uppercase;color:#5D6180;padding:.2vh .7vw;border-radius:2vw;border:1px solid #2B2F4B}
+#views span.on{color:#0B0D17;background:var(--accent);border-color:var(--accent)}
+#credits{grid-column:1/-1;display:flex;gap:2.4vw;overflow:hidden;min-height:6vh;align-items:center}
+.cr{display:flex;align-items:center;gap:.8vw;flex:none;max-width:16vw}
+.cr .face{width:4.4vh;height:4.4vh;border-radius:50%;object-fit:cover;background:#173A3A;color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:1.6vh;flex:none}
+.cr b{display:block;font-size:1.05vw;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr span{display:block;font-size:.9vw;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#idle{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:2vh;text-align:center}
+#idle .clock{font-size:9vw;font-weight:200;font-variant-numeric:tabular-nums}
+#idle .msg{font-size:1.6vw;color:var(--muted)}
+body.idle #stage,body.idle #bgart{display:none}body.idle #idle{display:flex}
+#brand{position:fixed;right:4vw;bottom:3.5vh;font-size:1vw;color:rgba(111,211,193,.6);letter-spacing:.1em}
+</style>
+</head>
+<body class="idle" data-key="{{ key }}" data-player="{{ player }}" data-show="{{ show }}" data-tv="{{ tv }}">
+<div id="bgart"></div><div id="veil"></div>
+<div id="stage">
+  <img id="art" alt="" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+  <div id="info">
+    <p id="room"></p>
+    <h1 id="title"></h1>
+    <p id="by"></p>
+    <p id="album"></p>
+    <div id="prog"><span id="el">0:00</span><div id="bar"><div id="fill"></div></div><span id="du">0:00</span></div>
+    <p id="next"></p>
+    <div id="views" aria-hidden="true"></div>
+    <div id="story"></div>
+    <div id="notes"></div>
+    <div id="lyrics"></div>
+    <div id="map"><svg id="mapsvg" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg><ul id="maprel"></ul></div>
+  </div>
+  <div id="credits"></div>
+</div>
+<div id="idle"><div class="clock" id="clock"></div><div class="msg" id="idlemsg">Nothing playing</div></div>
+<div id="brand">MNEME</div>
+<script src="/static/tv.js?v={{ asset_v }}"></script>
+</body>
+</html>

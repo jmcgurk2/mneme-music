@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Map · {{ node.name }} · Mneme{% endblock %}
+{% block body %}
+<div class="wrap mapwrap" id="mapapp" data-centre="{{ node.id }}">
+  <div class="maphead">
+    <p class="label" style="margin:0">Relationship map</p>
+    <h1>Around <a href="{{ '/album/' ~ node.id if node.kind == 'album' else ('/person/' ~ node.id if node.kind != 'studio' else '/studio/' ~ node.id) }}">{{ node.name }}</a></h1>
+  </div>
+  <div class="mlayout">
+    <aside class="mgroups" aria-label="Connections">
+      <p class="hint">Pick a group to see who's in it.</p>
+      <ul id="groupList"></ul>
+    </aside>
+    <div class="mstage">
+      <svg id="ring" role="img" aria-label="Connections of {{ node.name }}"></svg>
+      <div class="mlegend" id="legend"></div>
+      <div class="malso" id="also"></div>
+    </div>
+    <aside class="mdetail panel" id="detail" aria-live="polite"><p class="muted">Loading…</p></aside>
+  </div>
+  <section class="panel pfbox">
+    <h2 class="label">How are they connected?</h2>
+    <div class="pf">
+      <div class="ac"><label for="pf-from">From</label><input id="pf-from" autocomplete="off" value="{{ node.name }}" data-id="{{ node.id }}"><ul class="aclist" hidden></ul></div>
+      <div class="ac"><label for="pf-to">To</label><input id="pf-to" autocomplete="off" placeholder="A person or album"><ul class="aclist" hidden></ul></div>
+      <button class="btn primary sm" type="button" id="pf-go">Find path</button>
+    </div>
+    <ol class="pathsteps" id="pf-out" aria-live="polite"></ol>
+  </section>
+</div>
+<script src="/static/map.js?v={{ asset_v }}" defer></script>
+{% endblock %}

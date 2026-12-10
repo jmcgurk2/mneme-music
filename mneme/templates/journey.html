@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Journey · Mneme{% endblock %}
+{% block body %}
+<div class="wrap" style="padding-top:28px;max-width:900px">
+  <span class="badge">Journey</span>
+  {% if steps %}
+  <h1 style="margin:4px 0 6px;font-size:34px">From “{{ steps[0].title }}”</h1>
+  <p style="color:var(--muted);margin:0 0 16px">{{ steps|length }} tracks, each linked to the one before by the people who made them. Built from the credits Mneme holds.</p>
+  <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px">
+    <button class="btn primary" type="button" id="playall" data-tracks="{{ steps|map(attribute='id')|join(',') }}">▶&nbsp; Play the journey</button>
+    <a class="btn ghost" href="/journey/{{ start }}?seed={{ seed + 1 }}">Another route</a>
+  </div>
+  <ol class="journey">
+    {% for s in steps %}
+    <li>
+      {% if s.note %}<p class="jnote">{{ s.note }}</p>{% endif %}
+      <div class="jstep">
+        <img src="/art/{{ s.album.id }}" alt="" loading="lazy">
+        <div><strong>{{ s.title }}</strong>
+          <div class="r">{{ s.artist }} · <a href="/album/{{ s.album.id }}">{{ s.album.name }}</a>{% if s.album.year %} ({{ s.album.year }}){% endif %}</div></div>
+        <button class="btn ghost sm" type="button" data-play="{{ s.album.id }}" data-track="{{ s.id }}" aria-label="Play {{ s.title }}">▶</button>
+        <a class="btn ghost sm" href="/journey/{{ s.id }}" title="Start a journey from here">↪</a>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  <p id="playmsg" class="r" style="color:var(--muted)"></p>
+  {% else %}
+  <h1 style="margin:4px 0 6px;font-size:30px">No route from here yet</h1>
+  <p style="color:var(--muted)">This track doesn't connect to anything else Mneme has researched so far. More connections appear as research works through the library.</p>
+  {% endif %}
+</div>
+<script>
+(function () {
+  const b = document.getElementById("playall");
+  if (!b) return;
+  b.addEventListener("click", async () => {
+    const player = document.getElementById("room") && document.getElementById("room").value;
+    if (!player) { alert("Choose a speaker first (in the player bar)."); return; }
+    b.disabled = true;
+    const r = await fetch("/api/journey/play", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({tracks: b.dataset.tracks.split(",").map(Number), player_id: player})});
+    const d = await r.json();
+    document.getElementById("playmsg").textContent = r.ok ? `Playing ${d.queued} of ${d.of} tracks.` : (d.detail || "Couldn't start the journey.");
+    b.disabled = false;
+  });
+})();
+</script>
+{% endblock %}

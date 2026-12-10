@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import face %}
+{% set what = {'label': 'Label', 'genre': 'Genre', 'studio': 'Place'}[f.kind] %}
+{% block title %}{{ f.name }} · {{ what }} · Mneme{% endblock %}
+{% block body %}
+<div class="wrap" style="padding-top:28px">
+  <span class="badge">{{ what }}</span>
+  <h1 style="margin:4px 0 6px;font-size:38px">{{ f.name }}</h1>
+  <p style="color:var(--muted);margin:0">{{ f.albums|length }} album{{ 's' if f.albums|length != 1 }} Mneme knows{% if f.span %}, {{ f.span[0] }}{% if f.span[1] != f.span[0] %}–{{ f.span[1] }}{% endif %}{% endif %}
+    {% if f.mbid %} · <a href="https://musicbrainz.org/{{ {'label': 'label', 'genre': 'genre', 'studio': 'place'}[f.kind] }}/{{ f.mbid }}" rel="noopener">MusicBrainz</a>{% endif %}
+    {% if f.kind != 'studio' %} · <a href="/?{{ f.kind }}={{ f.id }}">Show in the library</a>{% endif %}</p>
+  {% if f.related %}
+  <h2 class="label" style="margin-top:24px">Often alongside</h2>
+  <div class="chips">{% for g in f.related %}<a class="chip plain" href="/genre/{{ g.id }}">{{ g.name }} <span class="r">· {{ g.n }}</span></a>{% endfor %}</div>
+  {% endif %}
+  {% if f.people %}
+  <h2 class="label" style="margin-top:24px">{{ 'Worked here most' if f.kind == 'studio' else 'On the most of these albums' }}</h2>
+  <div class="chips">{% for p in f.people %}<a class="chip" href="/person/{{ p.id }}">{{ face(p, 'sm') }}{{ p.name }} <span class="r">· {{ p.albums }}</span></a>{% endfor %}</div>
+  {% endif %}
+  <div class="grid">
+    {% for a in f.albums %}
+    <a class="card" href="/album/{{ a.id }}">
+      <img src="/art/{{ a.id }}" alt="" loading="lazy" class="{{ '' if a.owned else 'notlib' }}">
+      {% if not a.owned %}<span class="badge muted">Not in library</span>{% elif a.notes in ('draft', 'approved') %}<span class="badge">Story</span>{% else %}<span class="badge muted">Credits</span>{% endif %}
+      <span class="t">{{ a.name }}</span>
+      <span class="s">{{ a.artist or 'Various artists' }}{% if a.year %} · {{ a.year }}{% endif %}{% if a.detail %} · {{ a.detail }}{% endif %}</span>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

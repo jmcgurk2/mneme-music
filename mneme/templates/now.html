@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Now playing · Mneme{% endblock %}
+{% block body %}
+<div class="wrap nowpage" id="nowapp">
+  <section class="nowhero">
+    <img id="np-art" class="npart" alt="" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+    <div class="npinfo">
+      <span class="badge" id="np-room">Now playing</span>
+      <h1 id="np-title">Nothing playing</h1>
+      <p class="npby" id="np-by"></p>
+      <p class="npalbum" id="np-album"></p>
+      <p class="npnext" id="np-next"></p>
+      <p id="np-journey" hidden><a class="btn ghost sm" id="np-map-link" href="#" hidden>Map</a>
+        <a class="btn ghost sm" id="np-journey-link" href="#">Start a journey from this track</a>
+        <button class="btn ghost sm" type="button" id="np-radio" data-radio="recording">Radio from this track</button></p>
+    </div>
+  </section>
+  <div class="cols npcols">
+    <section class="npmain">
+      <div class="nptabs" role="tablist" aria-label="About this music">
+        <button role="tab" id="tab-story" aria-selected="true" aria-controls="pane-story" type="button">Story</button>
+        <button role="tab" id="tab-notes" aria-selected="false" aria-controls="pane-notes" type="button">Notes</button>
+        <button role="tab" id="tab-song" aria-selected="false" aria-controls="pane-song" type="button" hidden>This song</button>
+        <button role="tab" id="tab-lyrics" aria-selected="false" aria-controls="pane-lyrics" type="button">Lyrics</button>
+      </div>
+      <div role="tabpanel" id="pane-story" aria-labelledby="tab-story" class="story">
+        <div id="np-story"><p class="muted">The album's story appears here.</p></div>
+        <p id="np-more-wrap" hidden><a id="np-more" href="#">Album page: sources, credits and the map</a></p>
+      </div>
+      <div role="tabpanel" id="pane-notes" aria-labelledby="tab-notes" class="story" hidden>
+        <div id="np-notes"><p class="muted">The album's notes appear here: recording, who played, reception.</p></div>
+      </div>
+      <div role="tabpanel" id="pane-song" aria-labelledby="tab-song" class="story songabout" hidden>
+        <div id="np-songabout"></div>
+      </div>
+      <div role="tabpanel" id="pane-lyrics" aria-labelledby="tab-lyrics" hidden>
+        <div id="ly" class="ly" aria-live="off"><p class="muted">Lyrics appear here when there are some for this track.</p></div>
+        <p class="fine" id="ly-src" hidden>Lyrics from LRCLIB via Music Assistant.</p>
+      </div>
+    </section>
+    <aside class="aside">
+      <div class="panel" id="np-credits-box" hidden>
+        <h2 class="label">On this track</h2>
+        <p class="r" id="np-song" style="margin:-4px 0 8px"></p>
+        <div id="np-credits"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="/static/now.js?v={{ asset_v }}" defer></script>
+{% endblock %}

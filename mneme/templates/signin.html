@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Mneme · Sign in{% endblock %}
+{% block body %}
+<div class="wrap" style="max-width:420px;padding-top:80px;text-align:center">
+  <h1 style="font-size:30px;margin:0 0 8px">Who's listening?</h1>
+  <p style="color:var(--muted)">Open the one-time link an owner gave you to sign in as yourself. Or continue as a guest: you can browse and play, and nothing is saved to anyone's history.</p>
+  <button class="btn primary" type="button" id="guest" style="margin-top:12px">Continue as guest</button>
+</div>
+<script>
+document.getElementById("guest").onclick = async () => {
+  const r = await fetch("/api/auth/guest", {method: "POST"});
+  if (r.ok) location.reload();
+};
+</script>
+{% endblock %}

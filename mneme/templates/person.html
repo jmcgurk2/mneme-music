@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_macros.html" import face %}
+{% block title %}{{ p.name }} · Mneme{% endblock %}
+{% block body %}
+<div class="wrap" style="padding-top:32px">
+  <div style="display:flex;gap:18px;align-items:center">
+    {{ face(p, 'xl', 'Photo of ' ~ p.name) }}
+    <div>
+      <span class="badge">{{ 'Artist' if p.kind == 'artist' else 'Person' }}</span>
+      <h1 style="margin:2px 0 0;font-size:38px">{{ p.name }}</h1>
+      <div class="extlinks">
+        <button class="linkbtn" type="button" data-radio="person" data-id="{{ p.id }}">▶ Radio</button>
+        <a href="/map/{{ p.id }}">See on the map</a>
+        {% if p.mbid %}<a href="https://musicbrainz.org/artist/{{ p.mbid }}" rel="noopener">MusicBrainz</a>{% endif %}
+        {% if p.wikidata %}<a href="https://www.wikidata.org/wiki/{{ p.wikidata }}" rel="noopener">Wikidata</a>{% endif %}
+      </div>
+      {% if p.face and p.credit %}<p class="photocredit">Photo: {{ p.credit.author }} · {% if p.credit.licence_url %}<a href="{{ p.credit.licence_url }}" rel="noopener">{{ p.credit.licence }}</a>{% else %}{{ p.credit.licence }}{% endif %} · <a href="{{ p.credit.page }}" rel="noopener">Wikimedia Commons</a></p>{% endif %}
+    </div>
+  </div>
+  {% if heyday %}
+  <section class="heyday">
+    <h2 class="label" style="margin-top:26px">Heyday</h2>
+    <p>{% if heyday.first != heyday.last %}In your library from {{ heyday.first }} to {{ heyday.last }}, busiest in the <a href="/era/{{ heyday.busiest }}">{{ heyday.busiest }}s</a> ({{ heyday.in_busiest }} album{{ 's' if heyday.in_busiest != 1 }}).{% else %}In your library from {{ heyday.first }}.{% endif %}
+      {% if heyday.played %}You play {{ heyday.played[0].name }} most{% if heyday.played|length > 1 %}, then {{ heyday.played[1:]|map(attribute='name')|join(' and ') }}{% endif %}.{% endif %}</p>
+    {% if heyday.decades|length > 1 %}
+    {% set top = heyday.decades|map(attribute=1)|max %}
+    <div class="hbars" aria-hidden="true">{% for d, n in heyday.decades %}<a href="/era/{{ d }}" class="hbar"><span style="height:{{ (100 * n / top)|round }}%"></span><em>{{ d }}s</em></a>{% endfor %}</div>
+    {% endif %}
+  </section>
+  {% endif %}
+  {% if collab %}
+  <h2 class="label" style="margin-top:30px">Often works with</h2>
+  <div class="chips">
+    {% for c in collab %}
+    <a class="chip" href="/person/{{ c.id }}" title="{{ c.albums|join(', ') }}">{{ face(c, 'sm') }}{{ c.name }} <span class="r">· {{ c.albums|length }} album{{ 's' if c.albums|length != 1 }}</span></a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if songs %}
+  <h2 class="label" style="margin-top:30px">Songs written</h2>
+  <div class="chips">{% for w in songs %}<a class="chip plain" href="/song/{{ w.id }}">{{ w.name }}{% if w.recordings > 1 %} <span class="r">· {{ w.recordings }} recordings</span>{% endif %}</a>{% endfor %}</div>
+  {% endif %}
+  <h2 class="label" style="margin-top:30px">On {{ p.albums|length }} album{{ 's' if p.albums|length != 1 }} Mneme knows</h2>
+  <div class="grid">
+    {% for a in p.albums %}
+    <a class="card" href="/album/{{ a.id }}">
+      <img src="/art/{{ a.id }}" alt="" loading="lazy">
+      <span class="badge {{ '' if a.owned else 'muted' }}">{{ 'In your library' if a.owned else 'Not in library' }}</span>
+      <span class="t">{{ a.name }}</span>
+      <span class="s">{{ a.year or '' }}{% if a.year %} · {% endif %}{{ a.roles|join(', ') }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}{{ la.name }} · Mneme{% endblock %}
+{% block body %}
+{% macro have(v) %}{% if v.have %}{% for h in v.have %}{{ h.label }}{% if h.quality %} <span class="qtag{{ ' hires' if h.quality.hires }}">{{ h.quality.text }}</span>{% endif %}{{ ' · ' if not loop.last }}{% endfor %}{% else %}{{ v.sources }}{% endif %}{% endmacro %}
+{% macro streaming(v) %}{% if v.streaming %}<div class="stream">Also on {{ v.streaming|join(' and ') }}: a streaming match, not your files</div>{% endif %}{% endmacro %}
+<section class="hero">
+  <div class="wrap">
+    <figure class="art" style="margin:0"><img src="{{ '/ma-image/' ~ la.image ~ '?size=600' if la.image else '/static/icon.svg' }}" alt="Cover of {{ la.name }}"></figure>
+    <div class="info">
+      <span class="badge">Album · In your library</span>
+      <h1>{{ la.name }}</h1>
+      <div class="meta">
+        {% if la.artist %}<a href="/artist?name={{ la.artist|urlencode }}" style="color:var(--text);font-weight:600;font-size:17px">{{ la.artist }}</a>{% else %}<span style="color:var(--text);font-weight:600;font-size:17px">Various artists</span>{% endif %}
+        {% if la.year %}<span>{{ la.year }}</span>{% endif %}
+        {% if tracks %}<span>{{ tracks|length }} tracks</span>{% endif %}
+        {% if versions|length > 1 %}<span>{{ versions|length }} versions</span>{% elif versions %}<span>{{ have(versions[0]) }}</span>{% endif %}
+      </div>
+      {% if versions|length == 1 %}{{ streaming(versions[0]) }}{% endif %}
+      <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <button class="btn primary" type="button" data-play-lib="{{ la.id }}">▶&nbsp; Play</button>
+        {% if not user.is_guest and la.status != 'researched' %}<button class="btn ghost" type="button" id="research-now" data-id="{{ la.id }}">{{ 'Try again' if la.status == 'not_found' else 'Research this next' }}</button>{% endif %}
+      </div>
+      <p class="resstate" id="resstate">
+        {% if la.status == 'not_found' %}Mneme couldn't identify this album: {{ la.note or 'no matching release on MusicBrainz' }}
+        {% elif position %}Not researched yet: number {{ position }} in the research queue. Playing it researches it straight away.
+        {% else %}Not researched yet.{% endif %}
+      </p>
+    </div>
+    <section class="tracks" aria-label="Tracks">
+      {% set ns = namespace(d=0) %}
+      {% for t in tracks %}
+        {% if discs > 1 and t.disc != ns.d %}{% set ns.d = t.disc %}<div class="disc">Disc {{ t.disc }}</div>{% endif %}
+        <button class="track" type="button" data-play-lib="{{ la.id }}" data-track-uri="{{ t.uri }}" aria-label="Play {{ t.title }}"><span class="n">{{ t.n or '' }}</span><span class="t">{{ t.title }}</span><span class="go" aria-hidden="true">▶</span></button>
+      {% else %}
+        <p class="r" style="padding:10px;color:var(--muted)">Track list unavailable right now.</p>
+      {% endfor %}
+    </section>
+  </div>
+</section>
+{% if versions|length > 1 %}
+<div class="wrap" style="padding-top:24px">
+  <div class="panel versions" style="max-width:720px">
+    <p class="label">Versions in your library</p>
+    <ul>
+      {% for v in versions %}
+      <li><div><strong>{{ v.name }}</strong>{% if loop.first %} <span class="badge">Plays by default</span>{% endif %}
+        <div class="r">{{ have(v) }}{% if v.year %} · {{ v.year }}{% endif %}</div>{{ streaming(v) }}</div>
+        <div class="verbtns"><button class="btn ghost sm" type="button" data-play-lib="{{ la.id }}" data-ma-uri="{{ v.ma_uri }}">▶ Play</button></div></li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endif %}
+<div class="wrap" style="padding:28px 0">
+  <p style="color:var(--muted);max-width:640px">Credits, the people on the record, the map and the story appear here once Mneme has researched this album. Research uses MusicBrainz and Wikipedia; the story is written overnight.</p>
+</div>
+<script>
+(function () {
+  document.querySelectorAll("[data-play-lib]").forEach(b => b.addEventListener("click", () => {
+    const body = {library_id: +b.dataset.playLib};
+    if (b.dataset.trackUri) body.track_uri = b.dataset.trackUri;
+    if (b.dataset.maUri) body.ma_uri = b.dataset.maUri;
+    window.maestroPlay && window.maestroPlay(body, b);
+  }));
+  const r = document.getElementById("research-now");
+  if (r) r.addEventListener("click", async () => {
+    r.disabled = true;
+    const res = await fetch(`/api/library/${r.dataset.id}/research`, {method: "POST"});
+    const d = res.ok ? await res.json() : null;
+    document.getElementById("resstate").textContent = !d ? "Couldn't change the queue." :
+      d.status === "researched" ? "Already researched: reload the page." :
+      `Moved to the front: number ${d.position || 1} in the research queue. Credits usually take a minute or two.`;
+  });
+})();
+</script>
+{% endblock %}

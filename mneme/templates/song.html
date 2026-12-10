@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import face %}
+{% block title %}{{ sg.name }} · Song · Mneme{% endblock %}
+{% block body %}
+<div class="wrap" style="padding-top:28px;max-width:960px">
+  <span class="badge">Song</span>
+  <h1 style="margin:4px 0 10px;font-size:38px">{{ sg.name }}</h1>
+  {% if sg.writers %}
+  <div class="chips">{% for p in sg.writers %}<a class="chip" href="/person/{{ p.id }}">{{ face(p, 'sm') }}{{ p.name }} <span class="r">· {{ p.roles|join(' and ') }}</span></a>{% endfor %}</div>
+  {% endif %}
+  {% if sg.mbid %}<p class="r" style="color:var(--muted)"><a href="https://musicbrainz.org/work/{{ sg.mbid }}" rel="noopener">MusicBrainz</a>{% if sg.about %} · <a href="{{ sg.about.url }}" rel="noopener">Wikipedia</a>{% endif %}</p>{% endif %}
+  {% if sg.about %}
+  <section class="story songabout" aria-label="About this song">
+    <h2 class="label" style="margin-top:22px">About this song</h2>
+    {% for p in sg.about.lead %}<p>{{ p }}</p>{% endfor %}
+    {% for part in sg.about.sections %}
+    <details{% if loop.first and sg.about.lead|length < 2 %} open{% endif %}>
+      <summary>{{ part.heading }}</summary>
+      {% for p in part.paras %}<p>{{ p }}</p>{% endfor %}
+    </details>
+    {% endfor %}
+    <p class="fine">From Wikipedia: <a href="{{ sg.about.url }}" rel="noopener">{{ sg.about.title }}</a>, CC BY-SA 4.0.</p>
+  </section>
+  {% elif sg.looking %}
+  <p class="r" style="color:var(--muted);margin-top:18px">Mneme is looking for this song's own story now. Check back in a minute.</p>
+  {% endif %}
+  <h2 class="label" style="margin-top:26px">{{ sg.versions|length }} recording{{ 's' if sg.versions|length != 1 }} in the albums Mneme knows</h2>
+  <ul class="versionsong">
+    {% for v in sg.versions %}
+    <li>
+      <img src="/art/{{ v.album.id }}" alt="" loading="lazy">
+      <div>
+        <a href="/album/{{ v.album.id }}"><strong>{{ v.album.name }}</strong></a>{% if v.album.year %} <span class="r">{{ v.album.year }}</span>{% endif %}
+        <div class="r">{{ v.album.artist or 'Various artists' }}{% if v.singers %} · sung by {{ v.singers|join(', ') }}{% endif %}{% if not v.by_writer and sg.writers %} · <span class="badge muted">Cover</span>{% endif %}{% if loop.first and sg.versions|length > 1 %} · earliest here{% endif %}</div>
+      </div>
+      {% if v.album.owned %}<button class="btn ghost sm" type="button" data-play="{{ v.album.id }}" data-track="{{ v.track_id }}">▶ Play</button>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

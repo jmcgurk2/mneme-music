@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Universe · Mneme{% endblock %}
+{% block body %}
+<div id="uni" class="uni{{ ' ontv' if tvmode }}"{% if tvmode %} data-key="{{ tvmode.key }}" data-player="{{ tvmode.player }}" data-tv="{{ tvmode.tv }}"{% endif %}>
+  <div id="space" class="uspace" aria-label="3D map of the albums and the people who connect them"></div>
+  {% if not tvmode %}<div class="ubar">
+    <a class="ubrand" href="/" title="Back to Mneme">
+      <svg width="24" height="24" viewBox="0 0 26 26" aria-hidden="true"><ellipse cx="13" cy="19.5" rx="11.5" ry="3" fill="none" stroke="#6FD3C1" stroke-width="1.3" opacity=".45"/><ellipse cx="13" cy="19.5" rx="6.5" ry="1.7" fill="none" stroke="#6FD3C1" stroke-width="1.6"/><path d="M13 2.5C13 2.5 16.6 7.6 16.6 10.6A3.6 3.6 0 0 1 9.4 10.6C9.4 7.6 13 2.5 13 2.5Z" fill="#E2B866"/></svg>
+      <span>Universe</span></a>
+    <label for="usearch" class="sr">Find</label>
+    <input id="usearch" list="unames" placeholder="Find a person or album" autocomplete="off">
+    <datalist id="unames"></datalist>
+    <label for="ucolour" class="sr">Colour by</label>
+    <select id="ucolour"><option value="type">Colour: who they are</option><option value="decade">Colour: decade</option><option value="genre">Colour: genre</option></select>
+    <label for="ushow" class="sr">Show</label>
+    <select id="ushow"><option value="connectors">People on 2+ albums</option><option value="everyone">Everyone</option><option value="albums">Albums only</option></select>
+    <button class="ubtn wide" type="button" id="upresent" title="Full screen, slowly turning, visiting albums. Tap or press any key to stop.">▶ Present</button>
+    <button class="ubtn" type="button" id="ufull" title="Full screen">⛶</button>
+  </div>{% endif %}
+  <div class="ulegend" id="ulegend"></div>
+  <div class="ustatus" id="ustatus">Loading the universe…</div>
+  <aside class="upanel" id="upanel" hidden aria-live="polite"></aside>
+  <div class="ucap" id="ucap" hidden aria-live="polite"></div>
+</div>
+{% if tvmode %}<script>
+// On a TV: if the 3D code can't run in this TV's browser, report why and go back to the usual TV page
+(function () {
+  var u = document.getElementById("uni").dataset, started = false, sent = 0;
+  var tvq = "key=" + encodeURIComponent(u.key) + (u.tv ? "&tv=" + encodeURIComponent(u.tv) : "");
+  function report(msg, failed) {
+    if (sent++ > 4) return;
+    try {
+      var x = new XMLHttpRequest();
+      x.open("POST", "/api/tv/report?" + tvq);
+      x.setRequestHeader("Content-Type", "application/json");
+      x.send(JSON.stringify({msg: String(msg).slice(0, 400), failed: !!failed}));
+    } catch (e) {}
+  }
+  window.__uniStarted = function () { started = true; };
+  window.addEventListener("error", function (e) { report("error: " + (e.message || e.type) + " at " + (e.filename || "") + ":" + (e.lineno || "")); }, true);
+  window.addEventListener("unhandledrejection", function (e) { report("rejection: " + ((e.reason && e.reason.message) || e.reason)); });
+  setTimeout(function () {
+    if (started) return;
+    report("the Universe didn't start within 25 s", true);
+    setTimeout(function () {
+      location.replace("/tv?" + tvq + "&player=" + encodeURIComponent(u.player) + "&show=cycle");
+    }, 1500);
+  }, 25000);
+})();
+</script>{% endif %}
+<script type="module" src="/static/universe.js?v={{ asset_v }}"></script>
+{% endblock %}

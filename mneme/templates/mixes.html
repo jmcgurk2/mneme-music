@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Mixes · Mneme{% endblock %}
+{% block body %}
+<div class="wrap" style="padding-top:28px">
+  <h1 style="font-size:30px;margin:0 0 6px">Today's mixes</h1>
+  <p style="color:var(--muted);margin:0 0 18px">Made from what's been playing and what you like. New ones each day. When a mix ends, Mneme radio carries on with connected music.</p>
+  {% if not mixes %}
+  <p class="r" style="color:var(--muted)">Nothing yet. Mixes appear once some music has played and Mneme has researched more of the library.</p>
+  {% endif %}
+  <div class="mixgrid">
+    {% for m in mixes %}
+    <section class="mix panel">
+      <div class="mixart">{% for s in m.preview[:4] %}<img src="/art/{{ s.album.id }}" alt="" loading="lazy">{% endfor %}</div>
+      <h2>{{ m.title }}</h2>
+      <p class="r">{{ m.about }} · {{ m.tracks|length }} tracks</p>
+      <ol class="mixlist">{% for s in m.preview %}<li>{{ s.title }} <span class="r">· {{ s.artist }}</span></li>{% endfor %}{% if m.tracks|length > 6 %}<li class="r">and {{ m.tracks|length - 6 }} more</li>{% endif %}</ol>
+      <button class="btn primary sm" type="button" data-mix="{{ m.key }}">▶&nbsp; Play</button>
+      {% if m.person %}<a class="btn ghost sm" href="/person/{{ m.person }}">About {{ m.title.split(' and friends')[0] }}</a>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+</div>
+<script>
+document.querySelectorAll("[data-mix]").forEach(b => b.addEventListener("click", async () => {
+  const player = document.getElementById("room") && document.getElementById("room").value;
+  if (!player) { alert("Choose a speaker first (in the player bar)."); return; }
+  b.disabled = true;
+  const r = await fetch("/api/mix/play", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({key: b.dataset.mix, player_id: player})});
+  const d = await r.json();
+  b.textContent = r.ok ? `Playing ${d.queued} tracks` : (d.detail || "Couldn't play");
+  b.disabled = false;
+}));
+</script>
+{% endblock %}

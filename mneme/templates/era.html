@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import face %}
+{% block title %}The {{ e.decade }}s · Mneme{% endblock %}
+{% block body %}
+<div class="wrap" style="padding-top:28px">
+  <span class="badge">Era</span>
+  <h1 style="margin:4px 0 6px;font-size:38px">The {{ e.decade }}s</h1>
+  <nav class="tabs" aria-label="Decades">
+    {% for d in e.decades %}<a href="/era/{{ d }}" class="{{ 'on' if d == e.decade }}">{{ d }}s</a>{% endfor %}
+  </nav>
+  <p style="color:var(--muted)">{{ e.albums|length }} album{{ 's' if e.albums|length != 1 }} in your library · <a href="/?decade={{ e.decade }}">Show in the library</a></p>
+  {% if e.genres %}
+  <h2 class="label" style="margin-top:18px">Genres</h2>
+  <div class="chips">{% for g in e.genres %}<a class="chip plain" href="/genre/{{ g.id }}">{{ g.name }} <span class="r">· {{ g.n }}</span></a>{% endfor %}</div>
+  {% endif %}
+  {% if e.people %}
+  <h2 class="label" style="margin-top:24px">Busiest people</h2>
+  <div class="chips">{% for p in e.people %}<a class="chip" href="/person/{{ p.id }}">{{ face(p, 'sm') }}{{ p.name }} <span class="r">· {{ p.albums }}</span></a>{% endfor %}</div>
+  {% endif %}
+  <div class="grid">
+    {% for a in e.albums %}
+    <a class="card" href="{{ '/album/' ~ a.entity_id if a.entity_id else '/library/' ~ a.album_id }}">
+      <img src="{{ '/art/' ~ a.entity_id if a.entity_id else ('/ma-image/' ~ a.image if a.image else '/static/icon.svg') }}" alt="" loading="lazy">
+      {% if a.notes in ('draft', 'approved') %}<span class="badge">Story</span>{% elif a.entity_id %}<span class="badge muted">Credits</span>{% else %}<span class="badge muted">Waiting</span>{% endif %}
+      <span class="t">{{ a.name }}</span>
+      <span class="s">{{ a.artist or 'Various artists' }} · {{ a.year }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

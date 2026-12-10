@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_macros.html" import libtabs, azbar, duration %}
+{% block title %}Mneme · Singles{% endblock %}
+{% block body %}
+<div class="wrap">
+  <div class="libhead">
+    <div>
+      <h1 style="margin:28px 0 0;font-size:30px">Your library</h1>
+      {{ libtabs('singles', tabcounts) }}
+      <p style="color:var(--muted);margin:6px 0 0">{{ data.total }} songs that aren't part of a whole album: singles, EPs, a track or two from an album, and songs with no album</p>
+    </div>
+    <form method="get" action="/singles" class="libsearch" role="search">
+      <label for="singq" style="position:absolute;left:-9999px">Filter singles</label>
+      <input id="singq" name="q" value="{{ q }}" placeholder="Filter by song or artist" autocomplete="off">
+    </form>
+  </div>
+  {% if q %}<p class="activefilters">Showing <a href="/singles" class="chip plain">“{{ q }}” ✕</a></p>{% endif %}
+  {% if not data.tracks and not data.untagged %}<p style="color:var(--muted);padding:28px 0">{{ 'Nothing matches.' if q else 'No singles yet: they appear after the next library sync.' }}</p>{% endif %}
+  {% set az = data.tracks|length > 40 %}
+  {% set ns = namespace(letter=None) %}
+  <div class="singlelist{{ ' withaz' if az }}">
+    {% for t in data.tracks %}
+    {% if az and t.letter != ns.letter %}{% set ns.letter = t.letter %}<h2 class="azhead" id="az-{{ 'num' if t.letter == '#' else t.letter }}">{{ t.letter }}</h2>{% endif %}
+    <div class="singlerow">
+      <button class="singleplay" type="button" data-play-track="{{ t.ma_uri }}" aria-label="Play {{ t.name }}">
+        <img src="{{ '/ma-image/' ~ t.image if t.image else '/static/icon.svg' }}" alt="" loading="lazy"><span aria-hidden="true">▶</span>
+      </button>
+      <span class="sm">
+        <span class="t">{{ t.name }}</span>
+        <span class="s">{% if t.artist %}<a href="{{ '/artist/' ~ t.artist_id if t.artist_id else '/artist?name=' ~ (t.artist|urlencode) }}">{{ t.artist }}</a>{% endif %}{% if t.album %} · {% if t.entity_id %}<a href="/album/{{ t.entity_id }}">{{ t.album }}</a>{% elif t.album_id %}<a href="/library/{{ t.album_id }}">{{ t.album }}</a>{% else %}{{ t.album }}{% endif %}{% endif %}{% if t.year %} · {{ t.year }}{% endif %}</span>
+      </span>
+      <span class="r">{{ duration(t.seconds) }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% if data.untagged %}
+  <h2 class="label" style="margin-top:30px">Untagged files <span class="r">{{ data.untagged|length }}</span></h2>
+  <p class="r" style="margin:4px 0 0">These files have no artist or album in their tags, so they can't be filed. Tag them (MusicBrainz Picard does it in one go) and they'll move to the right album or artist at the next sync.</p>
+  <div class="singlelist">
+    {% for t in data.untagged %}
+    <div class="singlerow">
+      <button class="singleplay" type="button" data-play-track="{{ t.ma_uri }}" aria-label="Play {{ t.name }}">
+        <img src="{{ '/ma-image/' ~ t.image if t.image else '/static/icon.svg' }}" alt="" loading="lazy"><span aria-hidden="true">▶</span>
+      </button>
+      <span class="sm"><span class="t">{{ t.name }}</span></span>
+      <span class="r">{{ duration(t.seconds) }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if az %}{{ azbar(data.letters) }}{% endif %}
+</div>
+{% endblock %}

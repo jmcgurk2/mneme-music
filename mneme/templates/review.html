@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Review stories · Mneme{% endblock %}
+{% block body %}
+<div class="wrap" style="padding-top:28px;max-width:960px">
+  <h1 style="font-size:30px;margin:0 0 4px">Review stories</h1>
+  <p class="r" style="color:var(--muted);margin:0 0 14px">Approve a story when it reads right. Flag it with a note when something's wrong: it's held back and rewritten with your note (tonight, or now). Citation numbers are shown here so you can check each claim.</p>
+  <nav class="tabs" aria-label="Show">
+    {% for key, label in [('todo', 'To review'), ('approved', 'Approved'), ('flagged', 'Flagged'), ('held', 'Held back')] %}
+    <a href="/review?tab={{ key }}" class="{{ 'on' if tab == key }}">{{ label }} <span>{{ data.counts[key] }}</span></a>
+    {% endfor %}
+  </nav>
+  {% if not data.albums %}<p class="r" style="color:var(--muted);padding:24px 0">Nothing here.</p>{% endif %}
+  {% for a in data.albums %}
+  <article class="panel rv" id="rv-{{ a.id }}">
+    <div class="rvhead">
+      <img src="/art/{{ a.id }}" alt="" loading="lazy">
+      <div><h2><a href="/album/{{ a.id }}">{{ a.name }}</a></h2>
+        <p class="r">{{ a.artist or 'Various artists' }}{% if a.year %} · {{ a.year }}{% endif %} · written {{ a.created_at[:16] }}{% if a.last_verdict %} · last review: {{ 'approved' if a.last_verdict == 'approve' else 'flagged' }}{% endif %}</p></div>
+    </div>
+    {% if a.last_note %}<p class="notice" style="background:#1A2A30;color:#E8D9BE">Your note: {{ a.last_note }}</p>{% endif %}
+    {% if a.problems %}<p class="notice">Fact checker: {{ a.problems|join('; ') }}</p>{% endif %}
+    {% if a.short %}<div class="story small cites rvshort"><strong>Short note</strong>{{ a.short|safe }}</div>{% endif %}
+    <details {{ 'open' if loop.first }}><summary>The full story</summary><div class="story small cites">{{ a.story|safe }}</div></details>
+    <details><summary>Sources ({{ a.sources|length }})</summary>
+      <ol class="sources">{% for s in a.sources %}<li id="src-{{ s.n }}" value="{{ s.n }}">{{ s.statement[:300] }}{% if s.statement|length > 300 %}…{% endif %} <a href="{{ s.url }}" rel="noopener">source</a></li>{% endfor %}</ol>
+    </details>
+    <div class="rvactions">
+      <button class="btn primary sm" type="button" data-verdict="approve" data-id="{{ a.id }}">Approve</button>
+      <input class="rvnote" id="note-{{ a.id }}" placeholder="What's wrong? e.g. the bass player is credited wrongly" maxlength="800">
+      <label class="chk"><input type="checkbox" id="now-{{ a.id }}"> Rewrite now</label>
+      <button class="btn ghost sm" type="button" data-verdict="flag" data-id="{{ a.id }}">Flag</button>
+      <span class="sresult" id="res-{{ a.id }}"></span>
+    </div>
+  </article>
+  {% endfor %}
+  {% if data.pages > 1 %}
+  <nav class="pager">
+    {% if data.page > 1 %}<a class="btn ghost sm" href="/review?tab={{ tab }}&page={{ data.page - 1 }}">← Previous</a>{% endif %}
+    <span>Page {{ data.page }} of {{ data.pages }}</span>
+    {% if data.page < data.pages %}<a class="btn ghost sm" href="/review?tab={{ tab }}&page={{ data.page + 1 }}">Next →</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+<script>
+document.querySelectorAll("[data-verdict]").forEach(b => b.addEventListener("click", async () => {
+  const id = b.dataset.id, out = document.getElementById("res-" + id);
+  const body = {verdict: b.dataset.verdict, note: document.getElementById("note-" + id).value, now: document.getElementById("now-" + id).checked};
+  b.disabled = true;
+  const r = await fetch(`/api/review/${id}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const d = await r.json();
+  out.textContent = r.ok ? ({approved: "Approved.", rewriting: "Flagged: rewriting now.", "rewrite tonight": "Flagged: it'll be rewritten tonight."}[d.status] || d.status) : (d.detail || "Couldn't save.");
+  out.className = "sresult " + (r.ok ? "good" : "bad");
+  b.disabled = false;
+  if (r.ok) document.getElementById("rv-" + id).classList.add("done");
+}));
+</script>
+{% endblock %}

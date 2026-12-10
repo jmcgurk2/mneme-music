@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% from "_macros.html" import face, duration %}
+{% block title %}{{ a.name }} · Mneme{% endblock %}
+{% block body %}
+<div class="wrap" style="padding-top:32px">
+  <div class="artisthead">
+    {{ face(a, 'xl', 'Photo of ' ~ a.name) }}
+    <div>
+      <span class="badge">{{ 'Band' if a.members else 'Artist' }}</span>
+      <h1 style="margin:2px 0 0;font-size:38px">{{ a.name }}</h1>
+      <p class="r" style="margin:4px 0 0">{{ a.albums|length }} album{{ 's' if a.albums|length != 1 }} in your library{% if a.singles %} · {{ a.singles|length }} single{{ 's' if a.singles|length != 1 }}{% endif %}</p>
+      <div class="extlinks">
+        {% if a.id %}<button class="linkbtn" type="button" data-radio="person" data-id="{{ a.id }}">▶ Radio</button>
+        <a href="/map/{{ a.id }}">See on the map</a>{% endif %}
+        {% if a.bio %}<a href="{{ a.bio.url }}" rel="noopener">Wikipedia</a>{% endif %}
+        {% if a.mbid %}<a href="https://musicbrainz.org/artist/{{ a.mbid }}" rel="noopener">MusicBrainz</a>{% endif %}
+        {% if a.wikidata %}<a href="https://www.wikidata.org/wiki/{{ a.wikidata }}" rel="noopener">Wikidata</a>{% endif %}
+      </div>
+      {% if a.face and a.credit %}<p class="photocredit">Photo: {{ a.credit.author }} · {% if a.credit.licence_url %}<a href="{{ a.credit.licence_url }}" rel="noopener">{{ a.credit.licence }}</a>{% else %}{{ a.credit.licence }}{% endif %} · <a href="{{ a.credit.page }}" rel="noopener">Wikimedia Commons</a></p>{% endif %}
+    </div>
+  </div>
+
+  {% if a.bio %}
+  <section class="artistbio">
+    <p>{{ a.bio.text }}</p>
+    <p class="fine">From <a href="{{ a.bio.url }}" rel="noopener">Wikipedia</a>, CC BY-SA 4.0.</p>
+  </section>
+  {% endif %}
+
+  {% if a.story %}
+  <section class="story artiststory">
+    <h2 class="label" style="margin-top:26px">Their story</h2>
+    {{ a.story|safe }}
+    <p class="fine">Written by Mneme's AI from Wikipedia and MusicBrainz{{ ', not yet reviewed' if a.story_status == 'draft' }}. The numbers link to the sources.</p>
+  </section>
+  {% elif a.id %}
+  <p class="r" style="margin-top:22px">{% if a.researched %}Mneme has read about {{ a.name }} and will write their story overnight.{% else %}Mneme is reading about {{ a.name }} now: the bio appears in a minute or two, and their story is written overnight.{% endif %}</p>
+  {% else %}
+  <p class="r" style="margin-top:22px">Mneme hasn't identified {{ a.name }} yet: that happens when one of their albums is researched.</p>
+  {% endif %}
+
+  {% if a.members %}
+  <h2 class="label" style="margin-top:30px">Members</h2>
+  <div class="chips">
+    {% for m in a.members %}
+    <a class="chip" href="/person/{{ m.id }}">{{ face(m, 'sm') }}{{ m.name }}<span class="r">{% if m.role %} · {{ m.role }}{% endif %}{% if m.begin_date %} · {{ m.begin_date[:4] }}–{{ m.end_date[:4] if m.end_date else '' }}{% endif %}</span></a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if a.albums %}
+  <h2 class="label" style="margin-top:30px">Albums in your library</h2>
+  <div class="grid">
+    {% for al in a.albums %}
+    {% if al.entity_id %}<a class="card" href="/album/{{ al.entity_id }}"><img src="/art/{{ al.entity_id }}" alt="" loading="lazy">
+    {% else %}<a class="card" href="/library/{{ al.id }}"><img src="{{ '/ma-image/' ~ al.image if al.image else '/static/icon.svg' }}" alt="" loading="lazy">{% endif %}
+      <span class="t">{{ al.name }}</span><span class="s">{{ al.year or '' }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if a.singles %}
+  <h2 class="label" style="margin-top:30px">Singles</h2>
+  <div class="singlelist">
+    {% for t in a.singles %}
+    <div class="singlerow">
+      <button class="singleplay" type="button" data-play-track="{{ t.ma_uri }}" aria-label="Play {{ t.name }}">
+        <img src="{{ '/ma-image/' ~ t.image if t.image else '/static/icon.svg' }}" alt="" loading="lazy"><span aria-hidden="true">▶</span>
+      </button>
+      <span class="sm"><span class="t">{{ t.name }}</span><span class="s">{{ t.album or '' }}{% if t.year %}{{ ' · ' if t.album }}{{ t.year }}{% endif %}</span></span>
+      <span class="r">{{ duration(t.seconds) }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if a.elsewhere %}
+  <h2 class="label" style="margin-top:30px">Also on</h2>
+  <div class="related">
+    {% for al in a.elsewhere %}
+    <a class="relcard" href="/album/{{ al.id }}"><img src="/art/{{ al.id }}" alt="" loading="lazy">
+      <span><span class="t">{{ al.name }}</span>{% if al.year %} <span class="r">{{ al.year }}</span>{% endif %}<span class="why">{{ al.roles|join(', ') }}</span></span></a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if a.other_albums %}
+  <h2 class="label" style="margin-top:30px">Other albums Mneme knows</h2>
+  <div class="grid">
+    {% for al in a.other_albums %}
+    <a class="card" href="/album/{{ al.id }}"><img src="/art/{{ al.id }}" alt="" loading="lazy">
+      <span class="badge muted">Not in library</span><span class="t">{{ al.name }}</span><span class="s">{{ al.year or '' }}</span></a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

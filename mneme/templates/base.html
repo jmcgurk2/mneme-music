@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cut">
+<meta name="theme-color" content="#0B0D17">
+<title>{% block title %}Mneme{% endblock %}</title>
+<link rel="stylesheet" href="/static/app.css?v={{ asset_v }}">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mneme">
+</head>
+<body class="{{ 'fullscreen' if fullscreen }}">
+{% if not fullscreen %}
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><ellipse cx="13" cy="19.5" rx="11.5" ry="3" fill="none" stroke="#6FD3C1" stroke-width="1.3" opacity=".45"/><ellipse cx="13" cy="19.5" rx="6.5" ry="1.7" fill="none" stroke="#6FD3C1" stroke-width="1.6"/><path d="M13 2.5C13 2.5 16.6 7.6 16.6 10.6A3.6 3.6 0 0 1 9.4 10.6C9.4 7.6 13 2.5 13 2.5Z" fill="#E2B866"/></svg>
+      Mneme
+    </a>
+    <nav class="main" aria-label="Main">
+      <a href="/" class="{{ 'on' if nav == 'explore' }}">Library</a>
+      <a href="/now" class="{{ 'on' if nav == 'now' }}">Now playing</a>
+      <a href="/mixes" class="{{ 'on' if nav == 'mixes' }}">Mixes</a>
+      <a href="/universe" class="{{ 'on' if nav == 'universe' }}">Universe</a>
+      <a href="{{ '/map/' ~ map_ctx if map_ctx else '/map' }}" id="nav-map" data-fixed="{{ '1' if map_ctx else '0' }}" class="{{ 'on' if nav == 'map' }}">Map</a>
+      <a href="/search" class="{{ 'on' if nav == 'search' }}">Search</a>
+      {% if user and user.is_owner %}<a href="/review">Review</a>{% endif %}
+    </nav>
+    {% if user %}
+    <form class="qs" action="/search" method="get" role="search"><label for="q" style="position:absolute;left:-9999px">Search</label>
+      <input id="q" name="q" type="search" placeholder="Search" autocomplete="off"></form>
+    <div class="acct">
+      <button class="who" id="who" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="acct-menu">
+        <span class="avatar" aria-hidden="true">{{ user.display_name[:1] }}</span><span class="nm">{{ user.display_name }}</span><span class="caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="menu" id="acct-menu" role="menu" hidden data-me="{{ user.id }}" data-role="{{ user.role }}">
+        <div class="menu-head"><strong>{{ user.display_name }}</strong><span>{{ {'owner': 'Owner', 'member': 'Member', 'guest': 'Guest: nothing is saved'}[user.role] }}</span></div>
+        {% if user.is_guest %}
+          <p class="menu-note">To use Mneme as yourself, open the one-time link an owner gives you on this device.</p>
+          <button type="button" role="menuitem" data-act="signout">Leave guest mode</button>
+        {% else %}
+          <a role="menuitem" href="/me">Your music</a>
+          <button type="button" role="menuitem" data-act="device">Add a device…</button>
+          {% if user.is_owner %}
+          <button type="button" role="menuitem" data-act="invite">Invite someone…</button>
+          <a role="menuitem" href="/review">Review notes</a>
+          <a role="menuitem" href="/settings">Setup and progress</a>
+          {% endif %}
+          <button type="button" role="menuitem" data-act="signout">Sign out on this device</button>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</header>
+{% endif %}
+<main>{% block body %}{% endblock %}</main>
+{% if user and not user.is_guest %}
+<dialog class="linkdlg" id="linkdlg" aria-labelledby="linkdlg-title">
+  <form method="dialog" class="x"><button aria-label="Close">✕</button></form>
+  <h2 id="linkdlg-title">Add a device</h2>
+  <div id="linkdlg-ask" hidden>
+    <label for="invite-name">Their name</label>
+    <input id="invite-name" maxlength="60" autocomplete="off" placeholder="e.g. Sam">
+    <label class="chk"><input type="checkbox" id="invite-owner"> Can invite others and manage Mneme (owner)</label>
+    <button class="btn primary" type="button" id="invite-go">Make invite link</button>
+  </div>
+  <div id="linkdlg-out" hidden>
+    <p id="linkdlg-help"></p>
+    <div class="qr" id="linkdlg-qr"></div>
+    <label for="linkdlg-url">Or open this link on the device</label>
+    <div class="urlrow"><input id="linkdlg-url" readonly><button class="btn ghost" type="button" id="linkdlg-copy">Copy</button></div>
+    <p class="fine">Works once, within <span id="linkdlg-days">7</span> days. Anyone with it can sign in as <span id="linkdlg-who"></span>, so send it only to that device.</p>
+  </div>
+</dialog>
+{% endif %}
+{% if user %}
+<footer class="player" aria-label="Player">
+  <div class="bar" id="bar" aria-hidden="true"><div id="bar-fill"></div></div>
+  <div class="wrap">
+    <a class="now" id="now-link" href="#">
+      <img id="now-art" alt="" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+      <span class="txt"><span class="t" id="now-title">Choose a speaker</span><span class="s" id="now-sub"></span></span>
+    </a>
+    <div class="ctl">
+      <button id="prev" type="button" aria-label="Previous track">⏮</button>
+      <button id="pp" class="pp" type="button" aria-label="Play">▶</button>
+      <button id="next" type="button" aria-label="Next track">⏭</button>
+    </div>
+    <div class="time"><span id="t-el">0:00</span>
+      <label for="seek" style="position:absolute;left:-9999px">Position</label>
+      <input id="seek" type="range" min="0" max="100" value="0" step="1"><span id="t-du">0:00</span></div>
+    <div class="out">
+      <label for="vol" style="position:absolute;left:-9999px">Volume</label>
+      <input id="vol" type="range" min="0" max="100" value="30">
+      <label for="room" style="position:absolute;left:-9999px">Speaker</label>
+      <select id="room" class="room"></select>
+      <button id="rooms-btn" class="iconbtn" type="button" aria-haspopup="dialog" aria-controls="rooms" aria-expanded="false" title="Speakers and volume">⧉</button>
+      {% if not user.is_guest %}<button id="tv-btn" class="iconbtn" type="button" aria-haspopup="dialog" aria-controls="tvbox" aria-expanded="false" title="Show on a TV" aria-label="Show on a TV"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button>{% endif %}
+    </div>
+  </div>
+  <div class="rooms" id="rooms" role="dialog" aria-label="Speakers and volume" hidden data-can-group="{{ '0' if user.is_guest else '1' }}">
+    <p class="label">Volume</p>
+    <div id="vol-list"></div>
+    {% if not user.is_guest %}
+    <p class="label" style="margin-top:14px">Play in these rooms too</p>
+    <div id="rooms-list"></div>
+    {% endif %}
+  </div>
+  {% if not user.is_guest %}
+  <div class="rooms" id="tvbox" role="dialog" aria-label="Show on a TV" hidden data-owner="{{ '1' if user.is_owner else '0' }}">
+    <p class="label">Show what's playing on a TV</p>
+    <div id="tv-list"><p class="r">Loading…</p></div>
+    <p class="r" style="margin-top:10px;color:var(--muted)">Pick what each TV shows in its menu; Show opens it on the TV.</p>
+    <p class="sresult" id="tv-res" aria-live="polite"></p>
+  </div>
+  {% endif %}
+</footer>
+<script src="/static/player.js?v={{ asset_v }}" defer></script>
+<script src="/static/account.js?v={{ asset_v }}" defer></script>
+{% if not user.is_guest %}<script src="/static/cast.js?v={{ asset_v }}" defer></script>{% endif %}
+{% endif %}
+</body>
+</html>

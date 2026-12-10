@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Your music · Mneme{% endblock %}
+{% block body %}
+<div class="wrap" style="padding-top:28px;max-width:960px">
+  <h1 style="font-size:30px;margin:0 0 6px">Your music</h1>
+  {% if user.is_guest %}
+  <p style="color:var(--muted)">Guests don't keep likes or history. This is what's played in the house lately.</p>
+  {% else %}
+  <p style="color:var(--muted)">Your likes shape recommendations and journeys; anything on the never-play list is left out of both.</p>
+  <h2 class="label" style="margin-top:22px">Likes</h2>
+  {% if liked %}<div class="chips">{% for e in liked %}<span class="chip plain"><a href="{{ '/album/' ~ e.id if e.kind == 'release_group' else '/journey/' ~ e.id }}">{{ e.name }}</a>
+    <button class="xbtn" type="button" data-pref="like" data-id="{{ e.id }}" data-on="0" aria-label="Remove {{ e.name }} from likes">✕</button></span>{% endfor %}</div>
+  {% else %}<p class="r" style="color:var(--muted)">Nothing yet. Use ♡ on an album page.</p>{% endif %}
+  <h2 class="label" style="margin-top:22px">Never play</h2>
+  {% if never %}<div class="chips">{% for e in never %}<span class="chip plain"><a href="{{ '/album/' ~ e.id if e.kind == 'release_group' else '#' }}">{{ e.name }}</a>
+    <button class="xbtn" type="button" data-pref="never_play" data-id="{{ e.id }}" data-on="0" aria-label="Take {{ e.name }} off the never-play list">✕</button></span>{% endfor %}</div>
+  {% else %}<p class="r" style="color:var(--muted)">Empty.</p>{% endif %}
+  {% endif %}
+  <h2 class="label" style="margin-top:26px">Recently played</h2>
+  {% if history %}
+  <ul class="hist">
+    {% for h in history %}
+    <li><span class="when">{{ h.played_at[5:16].replace('T', ' ') }}</span>
+      <span><strong>{{ h.title }}</strong> <span class="r">{{ h.artist or '' }}{% if h.album %} · {% if h.entity_id %}<a href="/album/{{ h.entity_id }}">{{ h.album }}</a>{% elif h.album_id %}<a href="/library/{{ h.album_id }}">{{ h.album }}</a>{% else %}{{ h.album }}{% endif %}{% endif %}{% if h.user_id is none and not user.is_guest %} · household{% endif %}</span></span></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="r" style="color:var(--muted)">Nothing yet. Tracks appear here as they play.</p>{% endif %}
+</div>
+<script>
+document.querySelectorAll("[data-pref]").forEach(b => b.addEventListener("click", async () => {
+  const r = await fetch("/api/pref", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({entity_id: +b.dataset.id, kind: b.dataset.pref, on: b.dataset.on === "1"})});
+  if (r.ok) b.closest(".chip").remove();
+}));
+</script>
+{% endblock %}

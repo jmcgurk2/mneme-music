@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}Setup · Mneme{% endblock %}
+{% macro field(name, f, type='text') -%}
+  <div class="sfield">
+    <label for="f-{{ name }}">{{ f.label }}</label>
+    {% if f.secret %}
+      <input id="f-{{ name }}" data-field="{{ name }}" type="password" autocomplete="off" placeholder="{{ 'A key is saved. Paste a new one to replace it' if f.set else 'Paste the key' }}">
+      <span class="sstate {{ 'ok' if f.set else 'warn' }}">{{ ('Saved (from ' ~ f['from'] ~ ')') if f.set else 'Not set' }}</span>
+    {% elif name == 'timezone' %}
+      <input id="f-{{ name }}" data-field="{{ name }}" list="zones" value="{{ f.value }}">
+    {% else %}
+      <input id="f-{{ name }}" data-field="{{ name }}" type="{{ type }}" value="{{ f.value }}" autocomplete="off">
+    {% endif %}
+    {% if f.help %}<span class="shelp">{{ f.help }}</span>{% endif %}
+  </div>
+{%- endmacro %}
+{% block body %}
+<div class="wrap" style="padding-top:28px;max-width:900px">
+  <h1 style="font-size:30px;margin:0 0 4px">Setup</h1>
+  <p class="r" style="color:var(--muted);margin:0 0 20px">Options and keys for this Mneme. Changes apply straight away. Keys are kept in Mneme's own database on this server and are never shown again.</p>
+
+  <section class="panel">
+    <h2 class="label">Connections</h2>
+    <div class="sgrid">
+      {{ field('ma_url', fields.ma_url) }}{{ field('ma_token', fields.ma_token) }}
+    </div>
+    <div class="sactions"><button class="btn ghost sm" type="button" data-test="ma">Test Music Assistant</button>
+      <span class="sresult" id="test-ma">{{ 'Connected now.' if ma_connected else 'Not connected.' }}</span></div>
+    <div class="sgrid" style="margin-top:14px">
+      {{ field('llm_url', fields.llm_url) }}{{ field('llm_key', fields.llm_key) }}
+    </div>
+    <div class="sactions"><button class="btn ghost sm" type="button" data-test="llm">Test the AI gateway</button><span class="sresult" id="test-llm"></span></div>
+  </section>
+
+  <section class="panel" style="margin-top:16px">
+    <h2 class="label">Stories and questions</h2>
+    <div class="sgrid">
+      {{ field('llm_writer_model', fields.llm_writer_model) }}{{ field('llm_extract_model', fields.llm_extract_model) }}{{ field('llm_embed_model', fields.llm_embed_model) }}
+    </div>
+    <p class="r">Stories are written by the AI model, which is slow and memory-hungry, so they wait for an overnight window. "Write the story now" on an album page, or playing it, skips the wait.</p>
+    <div class="sgrid">
+      <div class="sfield"><label for="notes_window">Overnight window</label>
+        <input id="notes_window" value="{{ cfg.notes_window }}" placeholder="01:00-07:00"></div>
+      {{ field('timezone', fields.timezone) }}
+    </div>
+    <label class="chk"><input type="checkbox" id="notes_paused" {{ 'checked' if cfg.notes_paused == '1' }}> Pause stories entirely</label>
+    <p class="r" id="held">Right now: {% if 'write_dossier' in held %}stories are waiting{% else %}stories are being written{% endif %}{% if 'find_album' in held %}; research is paused{% endif %}.</p>
+  </section>
+
+  <section class="panel" style="margin-top:16px">
+    <h2 class="label">Research</h2>
+    <div class="sgrid">{{ field('contact', fields.contact) }}</div>
+    <p class="r">Identifying albums and gathering credits uses MusicBrainz (one request a second) and runs any time. Albums that play are researched straight away; otherwise the most-played go first.</p>
+    <label class="chk"><input type="checkbox" id="research_paused" {{ 'checked' if cfg.research_paused == '1' }}> Pause research</label>
+    <label class="chk"><input type="checkbox" id="ignore_plex" {{ 'checked' if 'Plex' in cfg.ignore_sources }}> Leave out Plex copies</label>
+    <p class="r">Albums Music Assistant only has through Plex then disappear from Mneme; copies also on the file share or a streaming service stay.</p>
+    <p class="r" style="margin-top:12px">Library last synced from Music Assistant: {{ cfg.last_sync or 'not yet' }} (every six hours).
+      <button class="btn ghost sm" type="button" id="sync">Sync the library now</button>
+      {% if status.library.get('not_found') %}<button class="btn ghost sm" type="button" id="retry">Try the {{ status.library.get('not_found') }} unidentified again</button>{% endif %}</p>
+  </section>
+
+  <section class="panel" style="margin-top:16px">
+    <h2 class="label">Playback</h2>
+    <p class="r">Choosing a song plays it and then the rest of its album. After that:</p>
+    {% for key, label in modes.items() %}
+    <label class="chk"><input type="radio" name="after_album" value="{{ key }}" {{ 'checked' if after_album == key }}> {{ label }}</label>
+    {% endfor %}
+    <p class="r">Radio and mixes always continue with Mneme radio.</p>
+  </section>
+
+  <section class="panel" style="margin-top:16px" id="tvs">
+    <h2 class="label">TVs</h2>
+    <p class="r">Mneme can show what's playing on Chromecasts, Google TVs and TVs with Chromecast built in. Each network is searched address by address, because TVs on another network or VLAN can't be found automatically.</p>
+    <p class="r">Apple TVs are found through Music Assistant. Each one needs pairing once: press Pair, then type the PIN the TV shows. Mneme draws the picture itself and sends it as video, so each Apple TV showing Mneme uses some of the server's processor.</p>
+    <label for="tv-nets">Networks to search</label>
+    <div class="urlrow"><input id="tv-nets" placeholder="e.g. 192.168.1.0/24, 192.168.20.0/24" value="{{ cfg.cast_networks }}">
+      <button class="btn ghost" type="button" id="tv-scan">Find TVs</button></div>
+    <label for="tv-ip">Or add a TV by its address</label>
+    <div class="urlrow"><input id="tv-ip" placeholder="e.g. 192.168.1.40" inputmode="decimal">
+      <button class="btn ghost" type="button" id="tv-add">Add</button></div>
+    <p class="sresult" id="tv-out" aria-live="polite"></p>
+    <div id="tv-known"></div>
+    <p class="fine">A TV opens Mneme with a display link that only shows what's playing. <button class="btn ghost sm" type="button" id="tv-reset">Reset TV links</button> stops every TV that's showing Mneme.</p>
+  </section>
+
+  <div class="savebar"><button class="btn primary" type="button" id="save">Save changes</button><span id="saved" class="sresult"></span></div>
+
+  <section class="panel" style="margin-top:16px">
+    <h2 class="label">Backups</h2>
+    <p class="r">A copy of Mneme's database every night at 3:30 (your time): the last 7 days and the last 4 Sundays are kept, in the data folder's <code>backups</code>. They sit on the same disk as the database, so back up the data folder too.</p>
+    {% if backups %}<p class="r">Newest: {{ backups[0].name }} ({{ (backups[0].size / 1048576)|round(1) }} MB) · {{ backups|length }} kept</p>{% else %}<p class="r">None yet.</p>{% endif %}
+    <button class="btn ghost sm" type="button" id="backup-now">Back up now</button> <span class="sresult" id="backup-res"></span>
+  </section>
+
+  <section class="panel" style="margin-top:16px">
+    <h2 class="label">Progress</h2>
+    <table class="qtable">
+      <tr><th>Library</th><td>{{ status.library.get('researched', 0) + status.library.get('queued', 0) + status.library.get('new', 0) + status.library.get('not_found', 0) }} albums ({{ status.library.copies }} copies in Music Assistant) · {{ status.library.get('researched', 0) }} researched · {{ status.library.get('queued', 0) + status.library.get('new', 0) }} waiting · {{ status.library.get('not_found', 0) }} not identified</td></tr>
+      {% for kind, label in [('find_album', 'Identify'), ('research_album', 'Credits and Wikipedia'), ('write_dossier', 'Stories'), ('faces', 'Photos'), ('sync_library', 'Library sync')] %}
+      {% set s = status.jobs.get(kind, {}) %}
+      <tr><th>{{ label }}</th><td>{{ s.get('queued', 0) }} queued · {{ s.get('running', 0) }} running · {{ s.get('done', 0) }} done{% if s.get('failed') %} · {{ s.get('failed') }} failed{% endif %}</td></tr>
+      {% endfor %}
+    </table>
+  </section>
+</div>
+<datalist id="zones">{% for z in zones %}<option value="{{ z }}">{% endfor %}</datalist>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const post = async (url, body) => {
+    const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    return [r.ok, await r.json()];
+  };
+  const original = {};
+  document.querySelectorAll("[data-field]").forEach(i => original[i.dataset.field] = i.value);
+
+  $("save").addEventListener("click", async () => {
+    const changes = {};
+    document.querySelectorAll("[data-field]").forEach(i => { if (i.value !== original[i.dataset.field] && i.value.trim() !== "") changes[i.dataset.field] = i.value; });
+    const msgs = [];
+    if (Object.keys(changes).length) {
+      const [ok, d] = await post("/api/setup", {changes});
+      if (!ok) { $("saved").textContent = d.detail || "Couldn't save."; $("saved").className = "sresult bad"; return; }
+      msgs.push(`Saved: ${d.changed.length} setting${d.changed.length === 1 ? "" : "s"}.`);
+    }
+    const win = $("notes_window").value;
+    const [ok2, d2] = await post("/api/settings", {notes_window: win, notes_paused: $("notes_paused").checked, research_paused: $("research_paused").checked, ignore_plex: $("ignore_plex").checked});
+    if (!ok2) { $("saved").textContent = d2.detail || "Couldn't save the window."; $("saved").className = "sresult bad"; return; }
+    const mode = document.querySelector("input[name=after_album]:checked");
+    if (mode) await post("/api/setup/playback", {after_album: mode.value});
+    $("saved").textContent = (msgs.join(" ") || "Saved.") + " In effect now.";
+    $("saved").className = "sresult good";
+    document.querySelectorAll("input[type=password]").forEach(i => { i.value = ""; });
+    setTimeout(() => location.reload(), 1200);
+  });
+
+  document.querySelectorAll("[data-test]").forEach(b => b.addEventListener("click", async () => {
+    const what = b.dataset.test, out = $("test-" + what);
+    const url = $(what === "ma" ? "f-ma_url" : "f-llm_url").value, key = $(what === "ma" ? "f-ma_token" : "f-llm_key").value;
+    out.textContent = "Testing…"; out.className = "sresult";
+    const [, d] = await post("/api/setup/test", {what, url: url || null, key: key || null});
+    out.textContent = d.detail || "No answer."; out.className = "sresult " + (d.ok ? "good" : "bad");
+  }));
+
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const tvOut = (t, ok) => { $("tv-out").textContent = t; $("tv-out").className = "sresult" + (ok === undefined ? "" : ok ? " good" : " bad"); };
+  function showTvs(list) {
+    $("tv-known").innerHTML = list.length ? list.map(t => `<div class="tvrow"><span class="nm">${esc(t.name)}<small>${esc([t.model, t.ip, t.kind === "airplay" ? (t.paired ? "paired" : "not paired yet") : ""].filter(Boolean).join(" · "))}</small></span>
+      ${t.kind === "airplay" ? `<button class="btn ghost sm" type="button" data-pair="${esc(t.ip)}">${t.paired ? "Pair again" : "Pair"}</button>` : ""}
+      <button class="btn ghost sm" type="button" data-rm="${esc(t.ip)}">Remove</button></div>
+      ${t.kind === "airplay" ? `<div class="urlrow" data-pinrow="${esc(t.ip)}" hidden><label class="sr" for="pin-${esc(t.ip)}">PIN shown on ${esc(t.name)}</label>
+        <input id="pin-${esc(t.ip)}" inputmode="numeric" maxlength="4" placeholder="PIN on the TV" autocomplete="off">
+        <button class="btn primary sm" type="button" data-pin="${esc(t.ip)}">Pair</button></div>` : ""}`).join("") : "<p class='r'>No TVs yet.</p>";
+  }
+  fetch("/api/tvs").then(r => r.json()).then(d => showTvs(d.tvs));
+  $("tv-scan").addEventListener("click", async e => {
+    e.target.disabled = true; tvOut("Searching… this takes up to half a minute.");
+    const [ok, d] = await post("/api/tvs/scan", {networks: $("tv-nets").value});
+    e.target.disabled = false;
+    if (!ok) return tvOut(d.detail || "Couldn't search.", false);
+    tvOut(d.found.length ? `Found ${d.found.length}: ${d.found.map(t => t.name).join(", ")}.` : "No TVs answered. Check they're switched on.", d.found.length > 0);
+    showTvs(d.tvs);
+  });
+  $("tv-add").addEventListener("click", async e => {
+    e.target.disabled = true; tvOut("Checking…");
+    const [ok, d] = await post("/api/tvs/add", {ip: $("tv-ip").value});
+    e.target.disabled = false;
+    if (!ok) return tvOut(d.detail || "Couldn't add it.", false);
+    tvOut(`Added ${d.tv.name}.`, true); $("tv-ip").value = ""; showTvs(d.tvs);
+  });
+  $("tv-known").addEventListener("click", async e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.rm) {
+      const [ok, d] = await post("/api/tvs/remove", {ip: b.dataset.rm}); if (ok) showTvs(d.tvs);
+    } else if (b.dataset.pair) {
+      b.disabled = true; tvOut("Asking the Apple TV to show a PIN…");
+      const [, d] = await post("/api/tvs/pair", {ip: b.dataset.pair});
+      b.disabled = false; tvOut(d.detail || "Couldn't start pairing.", d.ok);
+      if (d.ok) { const row = document.querySelector(`[data-pinrow="${b.dataset.pair}"]`); row.hidden = false; row.querySelector("input").focus(); }
+    } else if (b.dataset.pin) {
+      const input = document.getElementById("pin-" + b.dataset.pin);
+      b.disabled = true; tvOut("Pairing…");
+      const [, d] = await post("/api/tvs/pair/finish", {ip: b.dataset.pin, pin: input.value});
+      b.disabled = false; tvOut(d.detail || "Couldn't pair.", d.ok);
+      if (d.ok) fetch("/api/tvs").then(r => r.json()).then(x => showTvs(x.tvs));
+    }
+  });
+  $("tv-known").addEventListener("keydown", e => {
+    if (e.key === "Enter" && e.target.id && e.target.id.startsWith("pin-")) e.target.nextElementSibling.click();
+  });
+  $("tv-reset").addEventListener("click", async () => {
+    if (!confirm("Reset TV links? Any TV showing Mneme stops updating until you cast to it again.")) return;
+    const [ok] = await post("/api/tvs/reset-key", {});
+    tvOut(ok ? "TV links reset." : "Couldn't reset them.", ok);
+  });
+
+  $("backup-now").addEventListener("click", async e => {
+    e.target.disabled = true;
+    const r = await fetch("/api/backup", {method: "POST"});
+    $("backup-res").textContent = r.ok ? "Backing up: reload in a few seconds to see it." : "Couldn't start a backup.";
+  });
+  if ($("retry")) $("retry").addEventListener("click", async e => {
+    e.target.disabled = true;
+    const r = await fetch("/api/library/retry", {method: "POST"});
+    e.target.textContent = r.ok ? `Queued ${(await r.json()).queued} albums: they go next` : "Couldn't queue them";
+  });
+  $("sync").addEventListener("click", async e => {
+    e.target.disabled = true;
+    const r = await fetch("/api/library/sync", {method: "POST"});
+    e.target.textContent = r.ok ? "Sync queued: it runs next" : "Couldn't start a sync";
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% macro face(p, size='', alt='') -%}
+{%- if p.face -%}<img class="face {{ size }}" src="{{ p.face }}" alt="{{ alt }}" loading="lazy">
+{%- else -%}<span class="face {{ size }}" aria-hidden="true">{{ p.initials or (p.name[:1] if p.name else '?') }}</span>{%- endif -%}
+{%- endmacro %}
+
+{# The library's three lists: albums, artists and singles #}
+{% macro libtabs(current, counts) -%}
+<nav class="libtabs" aria-label="Library">
+  <a href="/" class="{{ 'on' if current == 'albums' }}" {{ 'aria-current=page' if current == 'albums' }}>Albums{% if counts.albums is not none %} <span>{{ counts.albums }}</span>{% endif %}</a>
+  <a href="/artists" class="{{ 'on' if current == 'artists' }}" {{ 'aria-current=page' if current == 'artists' }}>Artists{% if counts.artists is not none %} <span>{{ counts.artists }}</span>{% endif %}</a>
+  <a href="/singles" class="{{ 'on' if current == 'singles' }}" {{ 'aria-current=page' if current == 'singles' }}>Singles{% if counts.singles is not none %} <span>{{ counts.singles }}</span>{% endif %}</a>
+</nav>
+{%- endmacro %}
+
+{# Jump-to-letter gutter for a list with .azhead headings #}
+{% macro azbar(letters) -%}
+<nav class="azbar" id="azbar" aria-label="Jump to a letter">
+  {% for L in ['#'] + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'|list %}
+  {% if L in letters %}<a href="#az-{{ 'num' if L == '#' else L }}" data-l="{{ L }}">{{ L }}</a>{% else %}<span aria-hidden="true">{{ L }}</span>{% endif %}
+  {% endfor %}
+</nav>
+<script src="/static/az.js?v={{ asset_v }}"></script>
+{%- endmacro %}
+
+{% macro duration(seconds) -%}{% if seconds %}{{ seconds // 60 }}:{{ '%02d' % (seconds % 60) }}{% endif %}{%- endmacro %}

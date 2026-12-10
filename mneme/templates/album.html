@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% from "_macros.html" import face %}
+{% block title %}{{ a.name }} · Mneme{% endblock %}
+{% block body %}
+<section class="hero">
+  <div class="wrap">
+    <figure class="art" style="margin:0"><img src="/art/{{ a.id }}" alt="Cover of {{ a.name }}"></figure>
+    <div class="info">
+      <span class="badge">Album · In your library</span>
+      <h1>{{ a.name }}</h1>
+      <div class="meta">
+        {% for ar in a.artists %}<a class="byline" href="/artist/{{ ar.id }}">{% if ar.face %}{{ face(ar, 'sm') }}{% endif %}{{ ar.name }}</a>{% endfor %}
+        {% if a.year %}<a class="metalink" href="/era/{{ (a.year // 10) * 10 }}">{{ a.year }}</a>{% endif %}
+        {% for l in a.labels %}<a class="metalink" href="/label/{{ l.id }}">{{ l.name }}{% if l.catalog %} <span class="cat">{{ l.catalog|join(', ') }}</span>{% endif %}</a>{% endfor %}
+        <span>{{ a.tracks|length }} tracks</span>
+      </div>
+      {% if a.places %}<p class="placesline">{% set verbs = [] %}{% for pl in a.places %}{% for h in pl.how %}{% if h not in verbs %}{% set _ = verbs.append(h) %}{% endif %}{% endfor %}{% endfor %}{{ verbs|join(' and ')|capitalize }} at
+        {% for pl in a.places %}<a class="metalink" href="/studio/{{ pl.id }}">{{ pl.name }}</a>{% if pl.rooms %} <span class="cat">({{ pl.rooms|join(', ') }})</span>{% endif %}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+      {% if a.genres %}<div class="chips genrechips">{% for g in a.genres %}<a class="chip plain" href="/genre/{{ g.id }}">{{ g.name }}</a>{% endfor %}</div>{% endif %}
+      <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <button class="btn primary" type="button" data-play="{{ a.id }}">▶&nbsp; Play</button>
+        {% if can_journey %}<button class="btn ghost" type="button" data-radio="album" data-id="{{ a.id }}">Radio</button>
+        <a class="btn ghost" href="/journey/album/{{ a.id }}">Start a journey</a>{% endif %}
+        <a class="btn ghost" href="/map/{{ a.id }}">Map</a>
+        {% if not user.is_guest %}
+        <button class="btn ghost iconic {{ 'on' if 'like' in prefs }}" type="button" data-pref="like" data-id="{{ a.id }}" aria-pressed="{{ 'true' if 'like' in prefs else 'false' }}" title="Like">♡</button>
+        <button class="btn ghost iconic {{ 'on' if 'never_play' in prefs }}" type="button" data-pref="never_play" data-id="{{ a.id }}" aria-pressed="{{ 'true' if 'never_play' in prefs else 'false' }}" title="Never play: leave out of journeys and recommendations">⊘</button>
+        {% endif %}
+        {% if a.copies|length > 1 %}<button class="btn ghost" type="button" id="ver-btn" aria-expanded="false" aria-controls="versions">{{ a.copies|length }} versions</button>{% endif %}
+      </div>
+    </div>
+    {% if a.copies|length > 1 %}
+    <div class="versions panel" id="versions" hidden data-album="{{ a.id }}" data-guest="{{ '1' if user.is_guest else '0' }}">
+      <p class="label">Versions in your library</p>
+      <ul id="ver-list"><li class="r">Checking with Music Assistant…</li></ul>
+    </div>
+    {% endif %}
+    <section class="tracks" aria-label="Tracks" data-album="{{ a.id }}">
+      {% set ns = namespace(d=0) %}
+      {% for t in a.tracks %}
+        {% if a.discs > 1 and t.disc != ns.d %}{% set ns.d = t.disc %}<div class="disc">Disc {{ t.disc }}</div>{% endif %}
+        <div class="trackrow"><button class="track" type="button" data-play="{{ a.id }}" data-track="{{ t.id }}" data-disc="{{ t.disc }}" data-n="{{ t.n }}" aria-label="Play {{ t.title }}"><span class="n">{{ t.n }}</span><span class="t">{{ t.title }}</span><span class="go" aria-hidden="true">▶</span></button>{% if t.work_id %}<a class="songlink{% if t.song_notes %} has{% endif %}" href="/song/{{ t.work_id }}" title="{% if t.song_notes %}The story of “{{ t.title }}”{% else %}About the song “{{ t.title }}”{% endif %}" aria-label="{% if t.song_notes %}Read the story of the song{% else %}About the song{% endif %} {{ t.title }}">{% if t.song_notes %}♪ story{% else %}♪{% endif %}</a>{% endif %}</div>
+      {% endfor %}
+    </section>
+  </div>
+</section>
+
+<div class="wrap cols">
+  <article class="story" id="story">
+    {% if story %}
+      <div class="storybar">
+        <span><span class="ai">AI-written</span>&nbsp; from MusicBrainz and Wikipedia</span>
+        <button class="btn ghost sm" type="button" id="src-toggle" aria-expanded="false" aria-controls="sources-box">Sources</button>
+      </div>
+      {% if notes_html %}
+      <div class="nptabs" role="tablist" aria-label="About this album">
+        <button role="tab" id="atab-story" aria-selected="true" aria-controls="apane-story" type="button">Story</button>
+        <button role="tab" id="atab-notes" aria-selected="false" aria-controls="apane-notes" type="button">Notes</button>
+      </div>
+      {% endif %}
+      <div role="tabpanel" id="apane-story" aria-labelledby="atab-story">{{ story|safe }}</div>
+      {% if notes_html %}<div role="tabpanel" id="apane-notes" aria-labelledby="atab-notes" hidden>{{ notes_html|safe }}</div>
+      <script>
+      // Story: the background stories. Notes: the official write-up. The choice sticks between albums.
+      (function () {
+        const tabs = [["atab-story", "apane-story"], ["atab-notes", "apane-notes"]];
+        const pick = which => { for (const [t, p] of tabs) { const on = t === which; document.getElementById(t).setAttribute("aria-selected", String(on)); document.getElementById(p).hidden = !on; }
+          localStorage.setItem("maestro.albumtab", which); };
+        tabs.forEach(([t]) => document.getElementById(t).addEventListener("click", () => pick(t)));
+        if (localStorage.getItem("maestro.albumtab") === "atab-notes") pick("atab-notes");
+      })();
+      </script>{% endif %}
+    {% elif story_status == 'rejected' %}
+      <p class="notice">The notes for this album didn't pass Mneme's fact checks, so they're held back until rewritten.</p>
+    {% else %}
+      <p style="color:var(--muted)">The story for this album hasn't been written yet. Stories are written overnight by the local AI model.</p>
+      {% if not user.is_guest %}<button class="btn ghost sm" type="button" id="notes-now" data-id="{{ a.id }}">Write the story now</button>{% endif %}
+      <script>
+      (function () {
+        const b = document.getElementById("notes-now");
+        if (b) b.addEventListener("click", async () => {
+          b.disabled = true;
+          const r = await fetch(`/api/album/${b.dataset.id}/write-notes`, {method: "POST"});
+          b.textContent = r.ok ? "Queued: it's next for the AI model (a few minutes)" : "Nothing waiting to be written yet";
+        });
+      })();
+      </script>
+    {% endif %}
+
+    {% if a.sources %}
+    <section class="askbox" aria-labelledby="ask-h">
+      <h2 id="ask-h" style="font-size:20px;margin:36px 0 8px">Ask about this album</h2>
+      <form id="ask-form" class="askrow">
+        <label for="ask-q" style="position:absolute;left:-9999px">Your question</label>
+        <input id="ask-q" maxlength="300" autocomplete="off" placeholder="Who played saxophone? Where was it recorded?">
+        <button class="btn primary sm" type="submit" id="ask-go">Ask</button>
+      </form>
+      <div id="ask-out" class="story small" aria-live="polite"></div>
+      <p class="fine">Answered by a local AI model from the sources Mneme holds for this album. It says so when they don't cover the question.</p>
+    </section>
+    {% endif %}
+
+    {% if related %}
+    <h2 style="margin-top:40px;font-size:20px">Connected albums</h2>
+    <div class="related">
+      {% for r in related %}
+      <a class="relcard" href="/album/{{ r.id }}">
+        <img src="{{ r.art }}" alt="" loading="lazy" class="{{ '' if r.owned else 'notlib' }}">
+        <span><span class="t">{{ r.name }}</span>{% if r.year %} <span class="r">{{ r.year }}</span>{% endif %}
+          <span class="why">{{ r.why }}</span>{% if not r.owned %}<span class="badge muted">Not in your library</span>{% endif %}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <section id="sources-box" hidden>
+    <h2 id="sources" style="margin-top:36px;font-size:20px">Sources</h2>
+    <p class="r" style="color:var(--muted);margin-top:-6px">{{ a.sources|length }} pieces of evidence. Each number in the story points to the one it came from.</p>
+    <ol class="sources">
+      {% for s in a.sources %}
+      <li id="src-{{ s.n }}" value="{{ s.n }}">{{ s.statement[:420] }}{% if s.statement|length > 420 %}…{% endif %}
+        <a href="{{ s.url }}" rel="noopener">{{ 'MusicBrainz' if s.kind == 'musicbrainz' else 'Wikipedia' if s.kind in ('wikipedia', 'wikipedia_context') else s.kind }}</a></li>
+      {% endfor %}
+    </ol>
+    </section>
+  </article>
+<script>
+document.querySelectorAll("button[data-pref]").forEach(b => b.addEventListener("click", async () => {
+  const on = b.getAttribute("aria-pressed") !== "true";
+  const r = await fetch("/api/pref", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({entity_id: +b.dataset.id, kind: b.dataset.pref, on})});
+  if (!r.ok) return;
+  const now = (await r.json()).prefs;
+  document.querySelectorAll("button[data-pref]").forEach(x => {
+    const has = now.includes(x.dataset.pref);
+    x.setAttribute("aria-pressed", String(has)); x.classList.toggle("on", has);
+  });
+}));
+(function () {
+  const btn = document.getElementById("ver-btn"), box = document.getElementById("versions");
+  if (!btn) return;
+  const list = document.getElementById("ver-list"), album = box.dataset.album, guest = box.dataset.guest === "1";
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  async function load() {
+    const r = await fetch(`/api/album/${album}/versions`);
+    const vs = r.ok ? await r.json() : [];
+    list.innerHTML = vs.map(v => v.name === null ? `<li class="r">A copy Music Assistant no longer has</li>` : `
+      <li><div><strong>${esc(v.name)}</strong>${v.preferred ? ' <span class="badge">Default</span>' : ""}
+        <div class="r">${[(v.have || []).map(h => esc(h.label) + (h.quality ? ` <span class="qtag${h.quality.hires ? " hires" : ""}">${esc(h.quality.text)}</span>` : "")).join(" · "),
+          esc(v.tracks + (v.tracks === 1 ? " track" : " tracks")), esc(v.year || "")].filter(Boolean).join(" · ")}</div>
+        ${(v.streaming || []).length ? `<div class="stream">Also on ${esc(v.streaming.join(" and "))}: a streaming match, not your files</div>` : ""}</div>
+        <div class="verbtns"><button class="btn ghost sm" type="button" data-uri="${esc(v.uri)}" data-act="play">▶ Play</button>
+        ${guest || v.preferred ? "" : `<button class="btn ghost sm" type="button" data-uri="${esc(v.uri)}" data-act="prefer">Make default</button>`}</div></li>`).join("") || "<li class='r'>Couldn't reach Music Assistant.</li>";
+    list.querySelectorAll("button").forEach(b => b.addEventListener("click", async () => {
+      if (b.dataset.act === "play") return window.maestroPlay && window.maestroPlay({entity_id: +album, ma_uri: b.dataset.uri}, b);
+      b.disabled = true;
+      const r = await fetch(`/api/album/${album}/versions/prefer`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({uri: b.dataset.uri})});
+      if (!r.ok) alert("Couldn't change the default.");
+      load();
+    }));
+  }
+  btn.addEventListener("click", () => { box.hidden = !box.hidden; btn.setAttribute("aria-expanded", String(!box.hidden)); if (!box.hidden) load(); });
+})();
+(function () {
+  const form = document.getElementById("ask-form");
+  if (!form) return;
+  const q = document.getElementById("ask-q"), out = document.getElementById("ask-out"), go = document.getElementById("ask-go");
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (q.value.trim().length < 3) { q.focus(); return; }
+    go.disabled = true; out.innerHTML = "<p class='muted'>Thinking… this can take up to a minute on the local model.</p>";
+    try {
+      const r = await fetch(location.pathname.replace("/album/", "/api/album/") + "/ask",
+        {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question: q.value})});
+      const d = await r.json();
+      out.innerHTML = r.ok ? d.html : `<p class="muted">${(d.detail || "Something went wrong.").replace(/</g, "&lt;")}</p>`;
+      if (r.ok && d.ok) document.getElementById("story").classList.add("cites-ask");
+    } catch (err) { out.innerHTML = "<p class='muted'>Couldn't reach Mneme.</p>"; }
+    finally { go.disabled = false; }
+  });
+})();
+(function () {
+  const story = document.getElementById("story"), box = document.getElementById("sources-box"), btn = document.getElementById("src-toggle");
+  if (!btn) return;
+  function show(on, scroll) {
+    story.classList.toggle("cites", on); box.hidden = !on;
+    btn.setAttribute("aria-expanded", String(on)); btn.textContent = on ? "Hide sources" : "Sources";
+    localStorage.setItem("maestro.sources", on ? "1" : "");
+    if (on && scroll) box.scrollIntoView({behavior: "smooth", block: "start"});
+  }
+  btn.addEventListener("click", () => show(box.hidden, true));
+  story.addEventListener("click", e => { if (e.target.closest("a.cite") && box.hidden) show(true, false); });
+  show(localStorage.getItem("maestro.sources") === "1", false);
+  if (location.hash.startsWith("#src")) show(true, false);
+})();
+</script>
+
+  <aside class="aside">
+    <div class="panel">
+      <h2 class="label">People on this record</h2>
+      {% for c in a.credits[:40] %}
+      <a class="person" href="/person/{{ c.id }}">
+        {{ face(c) }}
+        <span><span style="font-weight:600">{{ c.name }}</span><br>
+          <span class="r">{% for r in c.roles %}{{ r.label }}{% if r.on %} ({{ r.on|join(', ') }}){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</span></span>
+      </a>
+      {% endfor %}
+      {% if a.credits|length > 40 %}<p class="r" style="color:var(--muted)">and {{ a.credits|length - 40 }} more</p>{% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}
