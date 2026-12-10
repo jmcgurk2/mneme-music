@@ -1,0 +1,39 @@
+# Mneme stack. Secrets come from .env, never from git.
+#
+# Default: plain HTTP on MNEME_PORT (8770), no certificates to manage, like
+# Jellyfin or Navidrome. Put it behind your own reverse proxy if you want HTTPS,
+# or use the optional "https-local-ca" profile (see docs/https.md).
+services:
+  mneme:
+    build: .
+    image: mneme:local
+    container_name: mneme
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${MNEME_PORT:-8770}:8770"
+    volumes:
+      - ./data:/data
+      # Your music library, read-only (optional until phase 1).
+      - ${MNEME_MUSIC_HOST_PATH:-./music}:/music:ro
+    mem_limit: 3g  # room for two Apple TV streams (a browser and an encoder each)
+
+  # Optional: HTTPS from a local certificate authority you install on each device.
+  #   docker compose --profile https-local-ca up -d
+  caddy:
+    image: caddy:2
+    container_name: mneme-caddy
+    profiles: ["https-local-ca"]
+    restart: unless-stopped
+    depends_on:
+      - mneme
+    ports:
+      - "443:443"
+    environment:
+      MNEME_HOSTNAME: ${MNEME_HOSTNAME:-mneme.home.arpa}
+      MNEME_IP: ${MNEME_IP:-127.0.0.1}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./ca:/ca:ro
+      - ./caddy-data:/data
+    mem_limit: 256m

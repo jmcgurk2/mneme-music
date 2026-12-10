@@ -1,0 +1,28 @@
+# Optional HTTPS profile ("https-local-ca"): Caddy in front of Mneme, with
+# certificates from Mneme's own name-constrained root (scripts/make-local-ca.sh).
+# Every device must trust ca/maestro-root.crt. See docs/https.md for the options.
+{
+	skip_install_trust
+	auto_https disable_redirects
+	# Browsers send no server name for a bare IP; use the IP's certificate then.
+	default_sni {$MNEME_IP:127.0.0.1}
+	pki {
+		ca mneme {
+			name "Mneme home"
+			root {
+				cert /ca/maestro-root.crt
+				key /ca/maestro-root.key
+			}
+		}
+	}
+}
+
+{$MNEME_HOSTNAME:mneme.home.arpa}, {$MNEME_IP:127.0.0.1} {
+	tls {
+		issuer internal {
+			ca mneme
+		}
+	}
+	encode zstd gzip
+	reverse_proxy mneme:8770
+}
